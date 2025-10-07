@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+
+contract HiBase {
+string public name = "Hi Base";
+string public symbol = "HIBASE";
+uint8 public decimals = 18;
+uint256 public totalSupply;
+
+
+mapping(address => uint256) public balanceOf;
+mapping(address => mapping(address => uint256)) public allowance;
+mapping(address => bool) public isAdmin;
+
+
+address public owner;
+
+
+event Transfer(address indexed from, address indexed to, uint256 value);
+event Approval(address indexed owner, address indexed spender, uint256 value);
+event AdminAdded(address indexed account);
+event AdminRemoved(address indexed account);
+event Burn(address indexed from, uint256 value);
+event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
+
+
+modifier onlyOwner() {
+require(msg.sender == owner, "Not owner");
+_;
+}
+
+
+modifier onlyAdmin() {
+require(isAdmin[msg.sender] || msg.sender == owner, "Not admin");
+_;
+}
+
+
+constructor(uint256 _supply) {
+owner = msg.sender;
+isAdmin[owner] = true;
+totalSupply = _supply * 10**uint256(decimals);
+balanceOf[owner] = totalSupply;
+emit Transfer(address(0), owner, totalSupply);
+}
+
+
+// Standard ERC20 transfer
+function transfer(address _to, uint256 _value) public returns (bool success) {
+require(balanceOf[msg.sender] >= _value, "Balance too low");
+balanceOf[msg.sender] -= _value;
+balanceOf[_to] += _value;
+emit Transfer(msg.sender, _to, _value);
+return true;
+}
+
+
+// Approve spender
+function approve(address _spender, uint256 _value) public returns (bool success) {
+allowance[msg.sender][_spender] = _value;
+emit Approval(msg.sender, _spender, _value);
+return true;
+}
+
+
+// Transfer from allowance
+function transferFrom(address _from, address _to, uint256 _value) public returns (bool success) {
+require(balanceOf[_from] >= _value, "Balance too low");
+require(allowance[_from][msg.sender] >= _value, "Allowance too low");
+balanceOf[_from] -= _value;
+balanceOf[_to] += _value;
+allowance[_from][msg.sender] -= _value;
+emit Transfer(_from, _to, _value);
+return true;
+}
+
+
+// Burn tokens from caller
+function burn(uint256 _value) public returns (bool success) {
+require(balanceOf[msg.sender] >= _value, "Insufficient balance");
+balanceOf[msg.sender] -= _value;
+totalSupply -= _value;
+emit Burn(msg.sender, _value);
+emit Transfer(msg.sender, address(0), _value);
+return true;
+}
+
+
+// Add new admin (only owner)
+function addAdmin(address _admin) public onlyOwner {
+isAdmin[_admin] = true;
+emit AdminAdded(_admin);
+}
+
+
+// Remove admin (only owner)
+function removeAdmin(address _admin) public onlyOwner {
+isAdmin[_admin] = false;
+emit AdminRemoved(_admin);
+}
+
+
+// Transfer ownership
+function transferOwnership(address newOwner) public onlyOwner {
+require(newOwner != address(0), "Zero address");
+emit OwnershipTransferred(owner, newOwner);
+owner = newOwner;
+isAdmin[newOwner] = true;
+}
+
+
+// Renounce ownership (optional) - makes contract ownerless but keeps admin map
+function renounceOwnership() public onlyOwner {
+emit OwnershipTransferred(owner, address(0));
+owner = address(0);
+}
+}
